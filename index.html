@@ -83,6 +83,7 @@ header h1{margin-right:auto}
 .li b{font-size:18px}.li em{font-style:normal;margin-left:8px}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;width:max-content;max-width:90vw;z-index:9}
 @media(max-width:600px){.st{grid-template-columns:minmax(0,1fr)}.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.ln{grid-template-columns:76px minmax(0,1fr) 42px;padding-inline:4px}}
+.ex li.on{background:var(--soft);box-shadow:-4px 0 0 var(--c)}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.foot{padding-bottom:env(safe-area-inset-bottom)}
 </style>
 </head>
@@ -149,10 +150,16 @@ async function connect(){
 let voice=null;const syn=self.speechSynthesis;
 const pick=()=>{const v=syn?.getVoices()||[];voice=v.find(x=>/^en[-_]US/i.test(x.lang)&&/Samantha|Ava|Allison|Nicky|Aaron|Google US|Aria|Jenny|Zira|David/i.test(x.name))||v.find(x=>/^en[-_]US/i.test(x.lang)&&x.default)||v.find(x=>/en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null};
 pick();syn?.addEventListener?.('voiceschanged',pick);
+let turn=0,live=[]; // live 留住引用，否则有的浏览器会中途丢掉排队的句子
+const mark=i=>document.querySelectorAll('.ex li').forEach((l,j)=>l.classList.toggle('on',j===i));
+function hush(){turn++;live=[];if(syn&&(syn.speaking||syn.pending))syn.cancel();mark(-1)}
+// t 可以是一句或一组，按顺序读；off 是例句前面有几段，用来标出正在读的例句
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
-function say(t){t=t.replace(/\*/g,'');if(!voice)pick();
-  if(voice||IOS&&syn){syn.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.9;syn.speak(u)}
-  else if(tts)tts.speak(t,{language:'en',rate:.9}).catch(()=>{});else return false;return true}
+function say(t,off){if(!voice)pick();const L=[].concat(t).map(x=>x.replace(/\*/g,''));hush();const r=turn;
+  if(voice||IOS&&syn){live=L.map((x,i)=>{const u=new SpeechSynthesisUtterance(x);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.9;
+    u.onstart=()=>{if(r===turn)mark(i-off)};u.onend=()=>{if(r===turn&&i===L.length-1)mark(-1)};return u});live.forEach(u=>syn.speak(u))}
+  else if(tts)tts.speak(L.join(' '),{language:'en',rate:.9}).catch(()=>{});else return false;return true}
+const sayAll=w=>say([w.w,...exs(w).map(x=>x[0])],1);
 const canSay=()=>!!(voice||tts||IOS&&syn);
 
 /* ---------- 界面 ---------- */
@@ -209,7 +216,7 @@ function rows(){const q=V.q.trim().toLowerCase(),T={new:w=>!started(w)&&!P(w).k,
 function detail(w){const p=P(w);return`<section class="top line" ${sty(w.u)}><div class="w"><div><div class="word">${e(w.w)}</div>
   <div class="row"><span>/${e(w.ipa)}/</span><button class="ghost" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 发音</button></div><div class="zh">${e(w.pos)} ${mean(w,'<br>')}</div></div>${ico(w.ic,'pic')}</div></section>
   <div class="w" ${sty(w.u)}>${w.note?`<p class="note">${e(w.note)}</p>`:''}
-  <div class="row" style="margin-top:16px"><h2 style="margin-right:auto">${exs(w).length} 条例句</h2><button class="ghost" data-a="zh" aria-pressed="${hideZh}">${hideZh?'显示中文':'隐藏中文'}</button></div>
+  <div class="row" style="margin-top:16px"><h2 style="margin-right:auto">${exs(w).length} 条例句</h2><button class="ghost" data-a="all" data-v="${e(w.id)}">${ico('volume-high')} 全部播放</button><button class="ghost" data-a="zh" aria-pressed="${hideZh}">${hideZh?'显示中文':'隐藏中文'}</button></div>
   <ol class="ex">${exs(w).map(x=>`<li><button style="padding:0" data-a="say" data-v="${e(x[0])}" aria-label="朗读这句">${ico('volume-high')}</button><div><p lang="en">${hi(x[0])}</p>${hideZh?'':`<p class="mute">${e(x[1])}</p>`}</div></li>`).join('')}</ol>
   <div class="row" style="margin-block:16px 28px">${smp?`<button class="ghost" data-a="more" data-v="${e(w.id)}" ${gen?'disabled':''}>${gen?'正在写…':'再来 5 条例句'}</button>`:''}
   <button class="ghost" data-a="fav" data-v="${e(w.id)}">${p.f?'取消收藏':'收藏'}</button><button class="ghost" data-a="kill" data-v="${e(w.id)}">${p.k?'重新学习':'斩掉，已经会了'}</button>
@@ -227,7 +234,7 @@ function load(){const it=S.q[S.i];if(!it){S.end=1;return}const w=find(it.id);if(
   const pool=shuf(words().filter(x=>x.id!==w.id&&(w.noPic||x.ic!==w.ic)&&!senses(x).some(t=>mine.has(t)))),same=x=>x.pos.split('.')[0]===w.pos.split('.')[0];
   const near=S.type==='pic'?pool.filter(x=>!x.noPic):[...pool.filter(x=>same(x)&&x.lv===w.lv),...pool.filter(x=>same(x)&&x.lv!==w.lv),...pool.filter(x=>!same(x))];
   S.opt=shuf([w,...near.slice(0,3)]).map(x=>x.id);
-  if(S.type==='listen'||S.type==='pic'||S.type==='mean')setTimeout(()=>S&&!S.ans&&say(w.w),250)}
+  if(S.type==='listen')say(w.w);else if(S.type==='pic'||S.type==='mean')say([w.w,(exs(w)[S.x]||w.ex[0])[0]])} // 填空和拼写不读，免得念出答案
 function session(){
   const bar=`<div class="w row" style="padding-block:6px"><button data-a="quit" style="padding-left:0">${ico('xmark')} 退出</button><span class="mute" style="margin-left:auto">${Math.min(S.i+1,S.q.length)} / ${S.q.length}</span></div>`;
   if(S.end){const d=due().length,f=fresh().length;return`<section class="hero line" ${sty(1)}><div class="w"><div><h2>这一组完成了</h2><p>答对 ${S.ok} 次，答错 ${S.no} 次。答错的词已经重新排进复习。</p><div class="row">${f?`<button class="big" data-a="learn">再学 ${f} 个新词</button>`:''}${d?`<button class="ghost" data-a="review">复习 ${d} 个词</button>`:''}<button class="ghost" data-a="quit">回到今天</button></div></div>${ico('flag-checkered','pic')}</div></section>`}
@@ -248,7 +255,7 @@ function answer(ok){const it=S.q[S.i],w=find(it.id),k='w-'+w.id,p=P(w);S.hint=0;
   if(it.n){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
   else if(ok){const st=it.again?1:Math.min((p.st||0)+1,6);put(k,{st,due:day(IV[st])});if(it.r)bump('r')}
   else{put(k,{st:0,due:day()});S.q.splice(Math.min(S.i+4,S.q.length),0,{id:w.id,again:1,r:it.r})}
-  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';say(w.w+'. '+(exs(w)[S.x]||w.ex[0])[0]);show()}
+  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';show();sayAll(w)}
 function choose(id){const it=S.q[S.i];if(id===it.id)return answer(!S.bad.length);
   if(it.n){S.bad.push(id);draw()}else answer(false)}
 
@@ -269,13 +276,13 @@ async function add(q){gen=true;rows();try{
   gen=false;V.v='word';V.id=id;show()}catch(x){oops(x);gen=false;if(V.v==='list')rows()}}
 
 /* ---------- 事件 ---------- */
-const A={page(){V.n+=60;rows()},go(v){V.v=v;show()},learn(){begin(fresh().map(w=>w.id),true)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
- lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;show()},
+const A={page(){V.n+=60;rows()},go(v){hush();V.v=v;show()},learn(){begin(fresh().map(w=>w.id),true)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
+ lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;show();sayAll(find(v))},all(v){if(!sayAll(find(v)))toast('这台设备没有可用的英文语音')},
  say(v){if(!say(v))toast('这台设备没有可用的英文语音')},zh(){hideZh=!hideZh;draw()},more,add(){add(V.q.trim().toLowerCase())},
  fav(v){put('w-'+v,{f:P({id:v}).f?0:1});draw()},kill(v){const k=P({id:v}).k;put('w-'+v,k?{k:0,st:0,due:day()}:{k:1});
    if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回')}draw()},
  del(v){put('c-'+v,{del:true});V.v='list';show();toast('已删除')},
- ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){syn?.cancel();S.i++;S.hint=0;load();show()},quit(){syn?.cancel();S=null;V.v='home';show()}};
+ ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){hush();S.i++;S.hint=0;load();show()},quit(){hush();S=null;V.v='home';show()}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
 document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='spf')return;const t=$('#sp').value.trim().toLowerCase();if(!t)return;const w=find(S.q[S.i].id),f=(exs(w)[S.x][0].match(/\*(.+?)\*/)||[])[1];answer(t===w.w.toLowerCase()||t===f?.toLowerCase())});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){V.q=ev.target.value;V.n=60;rows()}});
