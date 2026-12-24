@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TOEIC 看图背单词</title>
+<meta name="claude:search" content="TOEIC 背单词 app，类似百词斩：看例句选中文和韩文释义（也可改成选图片）学新词，再用填空、听音、选义、拼写复习。单词分 300–500、500–700、700–900 三个分数段，每词都有多条中英例句，可让 Claude 再写例句或添加自己的单词。界面像彩色地铁线路图，每组单词是一站。TOEIC vocabulary flashcards with spaced repetition.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TOEIC">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#f2f3f5);--mute:light-dark(#5a5d63,#a5abb5);--rule:light-dark(#dcdde0,#2c323b);--soft:light-dark(#f3f3f4,#1a1f27);--ok:light-dark(#00753f,#4fd08d);--bad:light-dark(#c81e17,#ff8078);--c:#0a5cff;--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip}
+.w{width:100%;max-width:960px;margin:auto;padding-inline:max(4vw,16px)}
+h1,h2,h3,p{margin:0}h1{font-size:20px;font-weight:800}h2{font-size:22px;line-height:1.2;font-weight:800}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;padding:8px 14px;border-radius:8px}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input,select{min-height:44px;border:2px solid var(--rule);border-radius:8px;background:var(--bg);padding:8px 12px}
+.line{background:var(--c);color:var(--on)}
+.mute{color:var(--mute);font-size:14px}
+header .w{display:flex;align-items:center;gap:6px;padding-block:10px;flex-wrap:wrap}
+header h1{margin-right:auto}
+.tab{font-weight:600}.tab[aria-current=page]{background:var(--ink);color:var(--bg)}
+.big{background:var(--ink);color:var(--bg);font-weight:800;font-size:18px;padding:12px 24px;min-height:52px}
+.line .big{background:var(--on);color:var(--onbtn,#111)}
+.ghost{border:2px solid currentColor;font-weight:600}
+/* home */
+.hero .w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding-block:32px}
+.hero h2{font-size:clamp(32px,6vw,48px);line-height:1.05}
+.hero p{margin:10px 0 20px;max-width:34em}
+.hero i.pic{font-size:clamp(90px,24vw,210px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden;margin-block:28px 14px}
+.seg button{flex:1;border-radius:0;font-weight:600;padding-inline:4px}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ln{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 8px;border:2px solid transparent;border-radius:12px}
+.ln[aria-pressed=true]{border-color:var(--ink)}
+.ln b{font-weight:800}.ln svg{width:100%;height:auto;display:block}.ln span{text-align:right;font-variant-numeric:tabular-nums}
+.st{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-block:36px 60px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:130px;margin-top:12px}
+.days div{display:grid;grid-template-rows:1fr auto;text-align:center;font-size:13px}
+.days span{align-self:end;background:var(--c);border-radius:4px 4px 0 0;min-height:3px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.nums b{display:block;font-size:34px;line-height:1.1}
+/* session */
+.prog{height:8px;background:var(--rule)}.prog div{height:100%;background:var(--c)}
+.ask{padding-block:18px 40px}
+.word{font-size:clamp(34px,8vw,52px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.sent{font-size:20px;line-height:1.5;margin-block:14px 6px}
+.sent b,.ex b{font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:var(--c)}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.pics button{aspect-ratio:1.35;border-radius:14px;display:grid;place-content:center;justify-items:center;gap:8px;font-size:clamp(58px,15vw,104px);line-height:1}
+.pics small{font-size:15px;font-weight:600;line-height:1.3}
+.pics .no{opacity:.45}
+.opts{display:grid;gap:10px;margin-top:18px}
+.opts button{border:2px solid var(--rule);text-align:left;font-size:18px;font-weight:600;padding:12px 16px}
+[lang=ko]{font-family:Figtree,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}.opts [lang=ko]{display:block;font-weight:400;font-size:16px}.opts .no{opacity:.5}
+.opts button:hover{border-color:var(--ink)}
+/* detail */
+.top .w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding-block:24px}
+.top i.pic{font-size:clamp(84px,22vw,170px)}
+.zh{font-size:20px;font-weight:600;margin-top:6px}
+.res{font-weight:800;padding-block:12px}
+.ex{list-style:none;margin:0;padding:0}
+.ex li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding-block:12px;border-bottom:1px solid var(--rule)}
+.ex p{font-size:18px;line-height:1.45}.ex .mute{font-size:15px;margin-top:3px}
+.note{background:var(--soft);border-radius:10px;padding:12px 16px;margin-block:16px 4px}
+.foot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--rule)}.foot .w{display:flex;gap:10px;padding-block:10px}.foot .big{flex:1}
+/* list */
+.tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-block:16px}
+.li{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center;border-bottom:1px solid var(--rule)}.go{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;padding:10px 0}
+.li .ic{width:56px;height:56px;border-radius:10px;display:grid;place-items:center;font-size:26px}
+.li b{font-size:18px}.li em{font-style:normal;margin-left:8px}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;width:max-content;max-width:90vw;z-index:9}
+@media(max-width:600px){.st{grid-template-columns:minmax(0,1fr)}.tools{grid-template-columns:1fr 1fr}.tools input{grid-column:1/-1}.ln{grid-template-columns:76px minmax(0,1fr) 42px;padding-inline:4px}}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}.foot{padding-bottom:env(safe-area-inset-bottom)}
+</style>
+</head>
+<body>
+<header id="hd"><div class="w"><h1>TOEIC 看图背单词</h1><button class="tab" data-a="go" data-v="home">今天</button><button class="tab" data-a="go" data-v="list">单词本</button></div></header>
+<main id="m"></main>
+<div id="toast" role="status" hidden></div>
+<script src="words.js"></script>
+<script src="words-more.js"></script>
+<script src="ko.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),M=$('#m');
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const LINES=[['招聘人事','#d7261e','#fff'],['办公会议','#0a5cff','#fff'],['采购物流','#ffb400','#111'],['财务合同','#007a48','#fff'],['差旅客服','#8a2487','#fff'],['我的单词','#4a4f58','#fff']];
+const LV=['','300–500 分','500–700 分','700–900 分'];
+const IV=[0,1,2,4,7,15,30]; // 第 n 次记住后，隔几天复习
+
+/* ---------- 词库 ---------- */
+const BASE=[];{let u=-1,w;for(const l of WORDS_TEXT.trim().split('\n')){const r=l.slice(1);
+  if(l[0]==='#')u=LINES.findIndex(x=>x[0]===r);
+  else if(l[0]==='@'){const p=r.split('|');w={id:p[0],w:p[0],ipa:p[1],pos:p[2],zh:p[3],ic:p[4],lv:+p[5],ko:p[6]||'',noPic:!!p[6],u,ex:[]};BASE.push(w)}
+  else if(l[0]==='~')w.note=r;else w.ex.push(l.split('|'))}}
+{const K=Object.fromEntries(KO_TEXT.trim().split('\n').map(l=>l.split('=')));for(const w of BASE)w.ko=w.ko||K[w.id]||''}
+const ICONS=[...new Set(BASE.map(w=>w.ic))];
+
+/* ---------- 进度保存 ----------
+   w-单词 {st,due,k 已斩,f 收藏}   x-单词 {x 追加例句}   c-单词 自己加的词   d-日期 {n,r}   set 设置
+   存库时 w- 打包进 64 个 b- 文档，d- 按月打包进 m- 文档，词再多也不会超过一次读取的上限 */
+const bk=id=>{if(id.startsWith('d-'))return'm-'+id.slice(2,9);if(!id.startsWith('w-'))return id;let h=0;for(const c of id)h=(h*31+c.charCodeAt())%64;return'b-'+h};
+const packed=b=>/^[bm]-/.test(b);
+const body=b=>packed(b)?{items:Object.fromEntries(Object.keys(D).filter(k=>bk(k)===b).map(k=>[k,D[k]]))}:D[b];
+const xid=w=>'x-'+w.id.replace(/[^A-Za-z0-9_-]/g,'_');
+let D={},ready=false,coll=null,smp=null,tts=null;const dirty=new Set(),busy={};
+const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+const P=w=>D['w-'+w.id]||{};
+const cfg=()=>({goal:10,lv:1,u:0,lang:'both',pic:0,...D.set});
+const words=()=>[...BASE,...Object.keys(D).filter(k=>k.startsWith('c-')&&!D[k].del&&Array.isArray(D[k].ex)).map(k=>({...D[k],id:k.slice(2),u:5}))];
+const find=id=>words().find(w=>w.id===id);
+const exs=w=>[...w.ex,...(D[xid(w)]?.x||[])];
+function put(id,v){D[id]={...D[id],...v};if(coll)flush(bk(id));else if(ready)local();else dirty.add(id)}
+function local(){try{localStorage.setItem('toeic-pics',JSON.stringify(D))}catch{}}
+async function flush(id){if(busy[id]){busy[id]=2;return}busy[id]=1;
+  for(let t=0;t<2;t++){try{await coll.doc(id).set(body(id));break}catch(x){if(t)toast('进度没保存成功，请检查网络');else await new Promise(r=>setTimeout(r,900))}}
+  const again=busy[id]===2;delete busy[id];if(again)flush(id)}
+function useLocal(){if(ready)return;try{D={...JSON.parse(localStorage.getItem('toeic-pics')||'{}'),...D}}catch{}ready=true;dirty.clear();local();if(!S)draw()}
+function merge(id,r){const l=D[id];if(id.startsWith('d-'))return{n:Math.max(l.n||0,r.n||0),r:Math.max(l.r||0,r.r||0)};
+  return id.startsWith('w-')&&(r.st??-1)>(l.st??-1)?{...l,...r}:{...r,...l}}
+async function connect(){
+  const c=self.claude;if(!c?.use){useLocal();return}
+  c.use('sample').then(x=>{smp=x;if(V.v==='word'||S)draw()}).catch(()=>{});
+  c.use('tts').then(x=>tts=x).catch(()=>{});
+  try{const [db,user]=await Promise.all([c.use('db'),c.use('user')]);const id=db&&user?await user.id():null;
+    if(!id){useLocal();return}
+    const col=db.collection('data/users/'+id);
+    const slow=setTimeout(()=>{if(!coll)toast('还没读到学习进度，正在重试…')},10000);
+    col.limit(1000).onSnapshot(s=>{if(s.metadata.fromCache&&!coll)return;clearTimeout(slow);
+      const first=!coll;for(const d of s.docs){if(busy[d.id])continue;const v=d.data();for(const [k,o] of packed(d.id)?Object.entries(v.items||{}):[[d.id,v]])D[k]=dirty.has(k)?merge(k,o):o}
+      if(first){coll=col;ready=true;new Set([...dirty].map(bk)).forEach(b=>flush(b));dirty.clear()}
+      if(!S&&V.v==='home')draw()},()=>{clearTimeout(slow);if(!ready)useLocal();else toast('同步已断开，刷新页面可恢复')})
+  }catch{useLocal()}}
+
+/* ---------- 发音 ---------- */
+let voice=null;const syn=self.speechSynthesis;
+const pick=()=>{const v=syn?.getVoices()||[];voice=v.find(x=>/^en[-_]US/i.test(x.lang)&&/Samantha|Ava|Allison|Nicky|Aaron|Google US|Aria|Jenny|Zira|David/i.test(x.name))||v.find(x=>/^en[-_]US/i.test(x.lang)&&x.default)||v.find(x=>/en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null};
+pick();syn?.addEventListener?.('voiceschanged',pick);
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+function say(t){t=t.replace(/\*/g,'');if(!voice)pick();
+  if(voice||IOS&&syn){syn.cancel();const u=new SpeechSynthesisUtterance(t);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.9;syn.speak(u)}
+  else if(tts)tts.speak(t,{language:'en',rate:.9}).catch(()=>{});else return false;return true}
+const canSay=()=>!!(voice||tts||IOS&&syn);
+
+/* ---------- 界面 ---------- */
+let V={v:'home',id:null,q:'',lv:'0',f:'all',n:60},S=null,hideZh=false,gen=false,tm;
+function toast(t){const x=$('#toast');x.textContent=t;x.hidden=false;clearTimeout(tm);tm=setTimeout(()=>x.hidden=true,3500)}
+const ico=(n,c='')=>`<i class="fa-solid fa-${/^[a-z0-9-]+$/.test(n)?n:'star'} ${c}" aria-hidden="true"></i>`;
+const sty=u=>`style="--c:${LINES[u][1]};--on:${LINES[u][2]}${LINES[u][2]==='#111'?';--onbtn:#fff':''}"`;
+const mean=(w,sep=' ')=>{const l=cfg().lang,k=w.ko?`<span lang="ko">${e(w.ko)}</span>`:'';return l==='zh'||!k?e(w.zh):l==='ko'?k:e(w.zh)+sep+k};
+const hi=s=>e(s).replace(/\*(.+?)\*/,'<b>$1</b>'),blank=s=>e(s).replace(/\*(.+?)\*/,'<b>&nbsp;______&nbsp;</b>');
+const shuf=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const started=w=>P(w).st!=null,done=w=>P(w).k||P(w).st>=6;
+const due=()=>words().filter(w=>started(w)&&!P(w).k&&P(w).due<=day());
+function fresh(){const c=cfg(),n=words().filter(w=>!started(w)&&!P(w).k&&(w.u===5||w.lv===+c.lv));
+  return [...n.filter(w=>w.u===c.u),...n.filter(w=>w.u!==c.u)].slice(0,c.goal)}
+function draw(){
+  $('#hd').hidden=!!S;document.querySelectorAll('.tab').forEach(b=>b.dataset.v===V.v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  M.innerHTML=S?session():V.v==='home'?home():V.v==='list'?list():word();
+  if(V.v==='list'&&!S)rows();$('#sp')?.focus()}
+const show=()=>{draw();scrollTo(0,0)};
+
+function track(all,u){const N=Math.min(10,all.length),ws=[...Array(N)].map((_,i)=>all.slice(i*all.length/N|0,(i+1)*all.length/N|0)),n=N,k=u%2?1:-1,y=x=>{const a=Math.min(Math.max((x-150)/26,0),1);return 24+k*(a*20-10)},c=LINES[u][1];
+  if(!n)return'<i></i>';const X=i=>n>1?14+i*372/(n-1):200;
+  return`<svg viewBox="0 0 400 48" aria-hidden="true"><path d="M6 ${y(0)}H150L176 ${y(400)}H394" fill="none" stroke="${c}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>${ws.map((w,i)=>`<circle cx="${X(i)}" cy="${y(X(i))}" r="9" stroke="${w.every(done)?c:'var(--ink)'}" stroke-width="3" fill="${w.every(done)?c:w.some(x=>started(x)||P(x).k)?'var(--ink)':'var(--bg)'}"/>`).join('')}</svg>`}
+function home(){const c=cfg(),W=words(),f=fresh(),d=due(),t=D['d-'+day()]||{},n=f[0],u=n?n.u:c.u;
+  let run=0;for(let i=t.n||t.r?0:-1;;i--){const x=D['d-'+day(i)];if(!x||!(x.n||x.r))break;run++}
+  const wk=[...Array(7)].map((_,i)=>{const s=day(i-6),x=D['d-'+s]||{};return[(x.n||0)+(x.r||0),i===6?'今天':s.slice(8).replace(/^0/,'')+'日']}),mx=Math.max(1,...wk.map(x=>x[0]));
+  return`<section class="hero line" ${sty(u)}><div class="w"><div>
+  <h2>${n?e(LINES[u][0]):'这一段学完了'}</h2>
+  <p>${n?`${LV[c.lv]}，这一组 ${f.length} 个新词，每个词都有例句和发音。`:'换一个分数段继续，或者复习学过的词。'}</p>
+  <div class="row">${n?`<button class="big" data-a="learn" ${ready?'':'disabled'}>${ready?`学 ${f.length} 个新词`:'正在读取进度…'}</button>`:''}
+  ${d.length?`<button class="${n?'ghost':'big'}" data-a="review">复习 ${d.length} 个词</button>`:''}</div></div>
+  ${ico(n?n.ic:'flag-checkered','pic')}</div></section>
+  <div class="w"><div class="seg" role="group" aria-label="分数段">${[1,2,3].map(l=>`<button data-a="lv" data-v="${l}" aria-pressed="${l===+c.lv}">${LV[l]}</button>`).join('')}</div>
+  ${LINES.map((L,u)=>{const ws=W.filter(w=>w.u===u&&(u===5||w.lv===+c.lv));if(!ws.length)return'';const k=ws.filter(w=>started(w)||P(w).k).length;
+    return`<button class="ln" data-a="line" data-v="${u}" aria-pressed="${u===c.u}"><b>${L[0]}</b>${track(ws,u)}<span>${k}/${ws.length}</span></button>`}).join('')}
+  <p class="mute" style="margin-top:8px">一站是一组单词。空心还没学，实心在学，变成线路颜色就是整组已掌握。点线路选择先学哪一类。</p>
+  <section class="st" ${sty(u)}><div><h2>最近七天</h2><div class="days">${wk.map(x=>`<div title="${x[0]} 个词"><span style="height:${x[0]/mx*100}%"></span>${x[1]}</div>`).join('')}</div></div>
+  <div><h2>学习记录</h2><div class="nums"><div><b>${run}</b>连续天数</div><div><b>${(t.n||0)}</b>今天新学</div><div><b>${W.filter(done).length}</b>已掌握</div></div>
+  <p class="row" style="margin-top:16px"><label for="goal">每组新词</label><select id="goal">${[5,10,15,20,30].map(x=>`<option ${x===c.goal?'selected':''}>${x}</option>`).join('')}</select></p>
+  <p class="row" style="margin-top:10px"><label for="lang">单词释义</label><select id="lang">${[['both','中文和韩文'],['zh','只看中文'],['ko','只看韩文']].map(([k,x])=>`<option value="${k}" ${k===c.lang?'selected':''}>${x}</option>`).join('')}</select></p>
+  <p class="row" style="margin-top:10px"><label for="pic">学新词时</label><select id="pic"><option value="0">选释义</option><option value="1" ${c.pic?'selected':''}>选图片</option></select></p></div></section></div>`}
+
+/* 单词本 */
+function list(){return`<div class="w"><div class="tools"><input id="q" type="search" placeholder="搜索单词、中文、韩文" aria-label="搜索" value="${e(V.q)}">
+  <select id="flv" aria-label="分数段">${['全部分数',...LV.slice(1)].map((x,i)=>`<option value="${i}" ${i==V.lv?'selected':''}>${x}</option>`).join('')}</select>
+  <select id="ff" aria-label="状态">${Object.entries({all:'全部状态',new:'未学',on:'在学',ok:'已掌握',fav:'收藏'}).map(([k,x])=>`<option value="${k}" ${k===V.f?'selected':''}>${x}</option>`).join('')}</select></div><div id="rows"></div></div>`}
+function rows(){const q=V.q.trim().toLowerCase(),T={new:w=>!started(w)&&!P(w).k,on:w=>started(w)&&!done(w),ok:done,fav:w=>P(w).f,all:()=>1};
+  const r=words().filter(w=>(!q||w.w.toLowerCase().includes(q)||w.zh.includes(q)||(w.ko||'').includes(q))&&(V.lv==='0'||w.lv==V.lv)&&T[V.f](w));
+  const add=/^[a-z][a-z' -]{1,30}$/.test(q)&&!words().some(w=>w.w.toLowerCase()===q);
+  $('#rows').innerHTML=(add?`<p class="row note">${smp?`<span>词库里没有“${e(q)}”。</span><button class="ghost" data-a="add" ${gen?'disabled':''}>${gen?'正在写例句…':'让 Claude 配好例句并加入'}</button>`:`词库里没有“${e(q)}”。`}</p>`:'')
+  +`<p class="mute">${r.length} 个词</p>`+r.slice(0,V.n).map(w=>`<div class="li"><button class="go" data-a="open" data-v="${e(w.id)}"><span class="ic line" ${sty(w.u)}>${ico(w.ic)}</span><span><b>${e(w.w)}</b><em>${mean(w)}</em><br><span class="mute">${e(w.ex[0][0]).replace(/\*/g,'')}</span></span><span class="mute">${P(w).f?ico('bookmark'):''} ${done(w)?'已掌握':started(w)?'在学':''}</span></button><button data-a="say" data-v="${e(w.w+'. '+w.ex[0][0])}" aria-label="朗读 ${e(w.w)} 和例句">${ico('volume-high')}</button></div>`).join('')+(r.length>V.n?`<p style="margin:20px 0 48px"><button class="ghost" data-a="page">再显示 60 个</button></p>`:'')}
+
+/* 单词详情：图、释义、全部例句 */
+function detail(w){const p=P(w);return`<section class="top line" ${sty(w.u)}><div class="w"><div><div class="word">${e(w.w)}</div>
+  <div class="row"><span>/${e(w.ipa)}/</span><button class="ghost" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 发音</button></div><div class="zh">${e(w.pos)} ${mean(w,'<br>')}</div></div>${ico(w.ic,'pic')}</div></section>
+  <div class="w" ${sty(w.u)}>${w.note?`<p class="note">${e(w.note)}</p>`:''}
+  <div class="row" style="margin-top:16px"><h2 style="margin-right:auto">${exs(w).length} 条例句</h2><button class="ghost" data-a="zh" aria-pressed="${hideZh}">${hideZh?'显示中文':'隐藏中文'}</button></div>
+  <ol class="ex">${exs(w).map(x=>`<li><button style="padding:0" data-a="say" data-v="${e(x[0])}" aria-label="朗读这句">${ico('volume-high')}</button><div><p lang="en">${hi(x[0])}</p>${hideZh?'':`<p class="mute">${e(x[1])}</p>`}</div></li>`).join('')}</ol>
+  <div class="row" style="margin-block:16px 28px">${smp?`<button class="ghost" data-a="more" data-v="${e(w.id)}" ${gen?'disabled':''}>${gen?'正在写…':'再来 5 条例句'}</button>`:''}
+  <button class="ghost" data-a="fav" data-v="${e(w.id)}">${p.f?'取消收藏':'收藏'}</button><button class="ghost" data-a="kill" data-v="${e(w.id)}">${p.k?'重新学习':'斩掉，已经会了'}</button>
+  ${w.u===5&&!S?`<button data-a="del" data-v="${e(w.id)}">删除这个词</button>`:''}</div></div>`}
+function word(){const w=find(V.id);return w?`<div class="w"><button data-a="go" data-v="list" style="padding-left:0">${ico('arrow-left')} 返回单词本</button></div>`+detail(w):list()}
+
+/* ---------- 学习 ---------- */
+function begin(ids,isNew){if(!ids.length)return;const q=[];
+  if(isNew)for(let i=0;i<ids.length;i+=5){const g=ids.slice(i,i+5);q.push(...g.map(id=>({id,n:1})),...shuf(g).map(id=>({id})))}else q.push(...ids.map(id=>({id,r:1})));
+  S={q,i:0,ok:0,no:0};load();show()}
+function load(){const it=S.q[S.i];if(!it){S.end=1;return}const w=find(it.id);if(!w){S.i++;return load()}
+  const st=P(w).st||0;const pc=cfg().pic&&!w.noPic;S.type=it.n?(pc?'pic':'mean'):it.again||st<1?'cloze':st===1?(pc?'pic':'mean'):st===2?(pc?'mean':'cloze'):st===3?(canSay()?'listen':'mean'):'spell';
+  const n=exs(w).length;S.x=Math.random()*n|0;S.bad=[];S.ans=null;
+  const senses=x=>(x.zh+'，'+(x.ko||'')).split(/[，；、,;（）()\s]+/).map(t=>t.replace(/[的地]$/,'')).filter(Boolean),mine=new Set(senses(w)); // 意思有重合的词不当干扰项
+  const pool=shuf(words().filter(x=>x.id!==w.id&&(w.noPic||x.ic!==w.ic)&&!senses(x).some(t=>mine.has(t)))),same=x=>x.pos.split('.')[0]===w.pos.split('.')[0];
+  const near=S.type==='pic'?pool.filter(x=>!x.noPic):[...pool.filter(x=>same(x)&&x.lv===w.lv),...pool.filter(x=>same(x)&&x.lv!==w.lv),...pool.filter(x=>!same(x))];
+  S.opt=shuf([w,...near.slice(0,3)]).map(x=>x.id);
+  if(S.type==='listen'||S.type==='pic'||S.type==='mean')setTimeout(()=>S&&!S.ans&&say(w.w),250)}
+function session(){
+  const bar=`<div class="w row" style="padding-block:6px"><button data-a="quit" style="padding-left:0">${ico('xmark')} 退出</button><span class="mute" style="margin-left:auto">${Math.min(S.i+1,S.q.length)} / ${S.q.length}</span></div>`;
+  if(S.end){const d=due().length,f=fresh().length;return`<section class="hero line" ${sty(1)}><div class="w"><div><h2>这一组完成了</h2><p>答对 ${S.ok} 次，答错 ${S.no} 次。答错的词已经重新排进复习。</p><div class="row">${f?`<button class="big" data-a="learn">再学 ${f} 个新词</button>`:''}${d?`<button class="ghost" data-a="review">复习 ${d} 个词</button>`:''}<button class="ghost" data-a="quit">回到今天</button></div></div>${ico('flag-checkered','pic')}</div></section>`}
+  const w=find(S.q[S.i].id),x=exs(w)[S.x]||w.ex[0],pr=`<div ${sty(w.u)}><div class="prog"><div style="width:${S.i/S.q.length*100}%"></div></div></div>`;
+  if(S.ans)return bar+pr+`<div class="w res" role="status" style="color:var(--${S.ans==='ok'?'ok':'bad'})">${S.ans==='ok'?'答对了，再读几遍例句':'没答对，看看例句，一会儿再考一次'}</div>`+detail(w)+`<div class="foot"><div class="w"><button class="big" data-a="next">下一个</button></div></div>`;
+  const O=S.opt.map(find).filter(Boolean),T=S.type,hint=S.hint||S.bad.length;
+  const head=T==='pic'||T==='mean'?`<div class="word">${e(w.w)}</div><div class="row"><span class="mute">/${e(w.ipa)}/</span><button data-a="say" data-v="${e(w.w)}" aria-label="发音">${ico('volume-high')}</button></div><p class="sent" lang="en">${hi(x[0])}</p>${hint?`<p class="mute">${e(x[1])}</p>`:''}`
+   :T==='listen'?`<button class="big" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 再听一遍</button><p class="sent" lang="en">${blank(x[0])}</p><p class="mute">听到的词是什么意思？</p>`
+   :`<p class="sent" lang="en">${blank(x[0])}</p><p class="mute">${e(x[1])}</p>`;
+  const body=T==='pic'?`<div class="pics">${O.map((o,i)=>{const b=S.bad.includes(o.id);return`<button class="line ${b?'no':''}" ${sty(b?5:[0,1,2,3][i])} data-a="ans" data-v="${e(o.id)}" ${b?'disabled':''} aria-label="图片 ${i+1}${b?'：'+e(o.zh):''}">${ico(o.ic)}${b?`<small>${e(o.w)} ${mean(o)}</small>`:''}</button>`}).join('')}</div>`
+   :T==='spell'?`<form id="spf" class="row" style="margin-top:18px"><input id="sp" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="拼写单词" placeholder="${e(w.w[0])}…（${w.w.length} 个字母）" style="flex:1;font-size:20px"><button class="big">检查</button></form>`
+   :`<div class="opts">${O.map(o=>{const b=S.bad.includes(o.id);return`<button data-a="ans" data-v="${e(o.id)}" ${b?'class="no" disabled':''}>${b?e(o.w)+'：':''}${T==='cloze'?e(o.w):mean(o)}</button>`}).join('')}</div>`;
+  const tip={pic:'看例句，选出对应的图片',mean:'看例句，选出正确的意思',cloze:'选词填空（选项是原形）',listen:'听音辨义',spell:'把单词拼出来'}[T];
+  return bar+pr+`<div class="w ask" ${sty(w.u)}><p class="mute" style="margin-bottom:8px">${tip}</p>${head}${body}
+  <div class="row" style="margin-top:16px">${(T==='pic'||T==='mean')&&!hint?'<button class="ghost" data-a="hint">看例句翻译</button>':''}<button class="ghost" data-a="dunno">不认识，看答案</button></div></div>`}
+function bump(k){const id='d-'+day(),x=D[id]||{};put(id,{[k]:(x[k]||0)+1})}
+function answer(ok){const it=S.q[S.i],w=find(it.id),k='w-'+w.id,p=P(w);S.hint=0;
+  if(it.n){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
+  else if(ok){const st=it.again?1:Math.min((p.st||0)+1,6);put(k,{st,due:day(IV[st])});if(it.r)bump('r')}
+  else{put(k,{st:0,due:day()});S.q.splice(Math.min(S.i+4,S.q.length),0,{id:w.id,again:1,r:it.r})}
+  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';say(w.w+'. '+(exs(w)[S.x]||w.ex[0])[0]);show()}
+function choose(id){const it=S.q[S.i];if(id===it.id)return answer(!S.bad.length);
+  if(it.n){S.bad.push(id);draw()}else answer(false)}
+
+/* ---------- Claude 写例句 ---------- */
+const RULE='Sentences must sound like real TOEIC Listening/Reading material (offices, travel, shopping, contracts, notices), 10-22 words, varied in structure. Wrap the target word (in whatever inflected form it appears) in single *asterisks*, exactly once per sentence. "zh" is a natural Simplified Chinese translation without asterisks.';
+function clean(a,w){return(Array.isArray(a)?a:[]).filter(x=>typeof x?.en==='string'&&typeof x?.zh==='string').map(x=>{let s=x.en.replace(/\|/g,' ').slice(0,400);
+  if((s.match(/\*/g)||[]).length!==2){s=s.replace(/\*/g,'');const m=s.toLowerCase().indexOf(w.toLowerCase());if(m<0)return null;s=s.slice(0,m)+'*'+s.slice(m,m+w.length)+'*'+s.slice(m+w.length)}
+  return[s,x.zh.replace(/\*/g,'').slice(0,300)]}).filter(Boolean)}
+const oops=x=>toast(x?.code==='rate_limited'?'请求太频繁，稍后再试':x?.code==='not_granted'?'没有获得使用 Claude 的许可':'这次没写成功，请再试一次');
+async function more(id){const w=find(id);gen=true;draw();try{
+  const r=await smp.json(`Write 5 NEW example sentences for the TOEIC word "${w.w}" (${w.pos} ${w.zh}), for a learner at TOEIC ${LV[w.lv]||'500-700'}. ${RULE}\nDo not repeat these:\n${exs(w).map(x=>x[0]).join('\n')}\nReply with only a JSON array: [{"en":"...","zh":"..."}]`,{cache:false});
+  const n=clean(r,w.w);if(!n.length)throw 0;put(xid(w),{x:[...(D[xid(w)]?.x||[]),...n].slice(-60)});toast(`加了 ${n.length} 条例句`)}catch(x){oops(x)}gen=false;draw()}
+async function add(q){gen=true;rows();try{
+  const r=await smp.json(`Create a vocabulary card for the English word or phrase "${q}" for a Chinese-speaking TOEIC learner. ${RULE}\nReply with only JSON: {"valid":true,"ipa":"American IPA without slashes","pos":"n./v./adj./adv.","zh":"short Chinese meaning","ko":"short Korean meaning","lv":1|2|3 (1=TOEIC 300-500, 2=500-700, 3=700-900),"note":"one short Chinese line on collocations or easily confused words","icon":"best match from the list","ex":[6 of {"en","zh"}]}. If it is not a real English word, reply {"valid":false}.\nIcon list: ${ICONS.join(', ')}`,{cache:false});
+  if(!r?.valid){toast('这好像不是英文单词，检查一下拼写');gen=false;rows();return}
+  const ex=clean(r.ex,q);if(!ex.length||!r.zh)throw 0;const id=q.replace(/[^a-z-]/g,'_');
+  put('c-'+id,{w:q,ipa:String(r.ipa||'').replace(/\//g,''),pos:String(r.pos||''),zh:String(r.zh),ko:String(r.ko||''),lv:[1,2,3].includes(r.lv)?r.lv:2,note:String(r.note||''),ic:ICONS.includes(r.icon)?r.icon:'star',ex:ex.map(x=>x),del:false});
+  gen=false;V.v='word';V.id=id;show()}catch(x){oops(x);gen=false;if(V.v==='list')rows()}}
+
+/* ---------- 事件 ---------- */
+const A={page(){V.n+=60;rows()},go(v){V.v=v;show()},learn(){begin(fresh().map(w=>w.id),true)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
+ lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;show()},
+ say(v){if(!say(v))toast('这台设备没有可用的英文语音')},zh(){hideZh=!hideZh;draw()},more,add(){add(V.q.trim().toLowerCase())},
+ fav(v){put('w-'+v,{f:P({id:v}).f?0:1});draw()},kill(v){const k=P({id:v}).k;put('w-'+v,k?{k:0,st:0,due:day()}:{k:1});
+   if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回')}draw()},
+ del(v){put('c-'+v,{del:true});V.v='list';show();toast('已删除')},
+ ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){syn?.cancel();S.i++;S.hint=0;load();show()},quit(){syn?.cancel();S=null;V.v='home';show()}};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
+document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='spf')return;const t=$('#sp').value.trim().toLowerCase();if(!t)return;const w=find(S.q[S.i].id),f=(exs(w)[S.x][0].match(/\*(.+?)\*/)||[])[1];answer(t===w.w.toLowerCase()||t===f?.toLowerCase())});
+document.addEventListener('input',ev=>{if(ev.target.id==='q'){V.q=ev.target.value;V.n=60;rows()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='goal'){put('set',{goal:+t.value});draw()}if(t.id==='lang'){put('set',{lang:t.value});draw()}if(t.id==='pic'){put('set',{pic:+t.value});draw()}if(t.id==='flv'){V.lv=t.value;rows()}if(t.id==='ff'){V.f=t.value;rows()}});
+document.addEventListener('keydown',ev=>{if(!S||ev.target.matches('input')||ev.repeat)return;
+  if(ev.key==='Enter'&&S.ans&&!ev.target.closest('button')){ev.preventDefault();A.next()}
+  else if(!S.ans&&/^[1-4]$/.test(ev.key))M.querySelectorAll('[data-a=ans]')[ev.key-1]?.click()});
+const hot=self.claude?.hot,boot=d=>{d=d||{};if(d.V)V=d.V;if(d.S&&d.S.q?.every(x=>find(x.id)))S=d.S;draw();connect()};
+hot?.snapshot?.(()=>({V,S}));hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.storage?.persist?.().catch(()=>{})</script>
+</body>
+</html>

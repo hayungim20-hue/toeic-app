@@ -1,0 +1,10 @@
+const C='toeic-15fa465fc6',F=["./", "icon-180.png", "icon-192.png", "icon-512.png", "ko.js", "manifest.webmanifest", "words-more.js", "words.js"],X=["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css", "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/webfonts/fa-solid-900.woff2"];
+const net=u=>fetch(new Request(u,{cache:'reload'}));
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(C);
+  await Promise.all(F.map(async u=>{const r=await net(u);if(!r.ok)throw Error(u);await c.put(u,r)}));
+  await Promise.all(X.map(async u=>{try{const r=await fetch(u,{mode:'cors'});if(r.ok)await c.put(u,r)}catch{}}));
+  await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('toeic-')&&k!==C)await caches.delete(k);await clients.claim()})()));
+self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;
+  e.respondWith((async()=>{const c=await caches.open(C),h=await c.match(q.mode==='navigate'?'./':q.url,{ignoreSearch:q.mode==='navigate',ignoreVary:true});if(h)return h;
+    const r=await fetch(q);if(r.ok&&X.includes(q.url))c.put(q.url,r.clone());return r})())});
