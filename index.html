@@ -249,7 +249,7 @@ function session(){
    :`<div class="opts">${O.map(o=>{const b=S.bad.includes(o.id);return`<button data-a="ans" data-v="${e(o.id)}" ${b?'class="no" disabled':''}>${b?e(o.w)+'：':''}${T==='cloze'?e(o.w):mean(o)}</button>`}).join('')}</div>`;
   const tip={pic:'看例句，选出对应的图片',mean:'看例句，选出正确的意思',cloze:'选词填空（选项是原形）',listen:'听音辨义',spell:'把单词拼出来'}[T];
   return bar+pr+`<div class="w ask" ${sty(w.u)}><p class="mute" style="margin-bottom:8px">${tip}</p>${head}${body}
-  <div class="row" style="margin-top:16px">${(T==='pic'||T==='mean')&&!hint?'<button class="ghost" data-a="hint">看例句翻译</button>':''}<button class="ghost" data-a="dunno">不认识，看答案</button></div></div>`}
+  <div class="row" style="margin-top:16px">${(T==='pic'||T==='mean')&&!hint?'<button class="ghost" data-a="hint">看例句翻译</button>':''}<button class="ghost" data-a="dunno">不认识，看答案</button><button class="ghost" data-a="cut" data-v="${e(w.id)}">斩掉，已经会了</button></div></div>`}
 function bump(k){const id='d-'+day(),x=D[id]||{};put(id,{[k]:(x[k]||0)+1})}
 function answer(ok){const it=S.q[S.i],w=find(it.id),k='w-'+w.id,p=P(w);S.hint=0;
   if(it.n){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
@@ -282,7 +282,7 @@ const A={page(){V.n+=60;rows()},go(v){hush();V.v=v;show()},learn(){begin(fresh()
  fav(v){put('w-'+v,{f:P({id:v}).f?0:1});draw()},kill(v){const k=P({id:v}).k;put('w-'+v,k?{k:0,st:0,due:day()}:{k:1});
    if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回')}draw()},
  del(v){put('c-'+v,{del:true});V.v='list';show();toast('已删除')},
- ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){hush();S.i++;S.hint=0;load();show()},quit(){hush();S=null;V.v='home';show()}};
+ cut(v){put('w-'+v,{k:1});S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回');A.next()},ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){hush();S.i++;S.hint=0;load();show()},quit(){hush();S=null;V.v='home';show()}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
 document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='spf')return;const t=$('#sp').value.trim().toLowerCase();if(!t)return;const w=find(S.q[S.i].id),f=(exs(w)[S.x][0].match(/\*(.+?)\*/)||[])[1];answer(t===w.w.toLowerCase()||t===f?.toLowerCase())});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){V.q=ev.target.value;V.n=60;rows()}});
