@@ -159,7 +159,10 @@ function say(t,off){if(!voice)pick();const L=[].concat(t).map(x=>x.replace(/\*/g
   if(voice||IOS&&syn){live=L.map((x,i)=>{const u=new SpeechSynthesisUtterance(x);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.9;
     u.onstart=()=>{if(r===turn)mark(i-off)};u.onend=()=>{if(r===turn&&i===L.length-1)mark(-1)};return u});live.forEach(u=>syn.speak(u))}
   else if(tts)tts.speak(L.join(' '),{language:'en',rate:.9}).catch(()=>{});else return false;return true}
-const sayAll=w=>say([w.w,...exs(w).map(x=>x[0])],1);
+// 例句每次出现都重新打乱；同一次展示里顺序不变，朗读和屏幕一致。新加的例句排在最后
+let ord={};const mix=w=>{ord={id:w.id,a:shuf(exs(w).map((_,i)=>i))}};
+const shown=w=>{if(ord.id!==w.id)mix(w);const x=exs(w);return[...ord.a.filter(i=>i<x.length),...x.keys()].filter((i,k,a)=>a.indexOf(i)===k).map(i=>x[i])};
+const sayAll=w=>say([w.w,...shown(w).map(x=>x[0])],1);
 const canSay=()=>!!(voice||tts||IOS&&syn);
 
 /* ---------- 界面 ---------- */
@@ -217,7 +220,7 @@ function detail(w){const p=P(w);return`<section class="top line" ${sty(w.u)}><di
   <div class="row"><span>/${e(w.ipa)}/</span><button class="ghost" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 发音</button></div><div class="zh">${e(w.pos)} ${mean(w,'<br>')}</div></div>${ico(w.ic,'pic')}</div></section>
   <div class="w" ${sty(w.u)}>${w.note?`<p class="note">${e(w.note)}</p>`:''}
   <div class="row" style="margin-top:16px"><h2 style="margin-right:auto">${exs(w).length} 条例句</h2><button class="ghost" data-a="all" data-v="${e(w.id)}">${ico('volume-high')} 全部播放</button><button class="ghost" data-a="zh" aria-pressed="${hideZh}">${hideZh?'显示中文':'隐藏中文'}</button></div>
-  <ol class="ex">${exs(w).map(x=>`<li><button style="padding:0" data-a="say" data-v="${e(x[0])}" aria-label="朗读这句">${ico('volume-high')}</button><div><p lang="en">${hi(x[0])}</p>${hideZh?'':`<p class="mute">${e(x[1])}</p>`}</div></li>`).join('')}</ol>
+  <ol class="ex">${shown(w).map(x=>`<li><button style="padding:0" data-a="say" data-v="${e(x[0])}" aria-label="朗读这句">${ico('volume-high')}</button><div><p lang="en">${hi(x[0])}</p>${hideZh?'':`<p class="mute">${e(x[1])}</p>`}</div></li>`).join('')}</ol>
   <div class="row" style="margin-block:16px 28px">${smp?`<button class="ghost" data-a="more" data-v="${e(w.id)}" ${gen?'disabled':''}>${gen?'正在写…':'再来 5 条例句'}</button>`:''}
   <button class="ghost" data-a="fav" data-v="${e(w.id)}">${p.f?'取消收藏':'收藏'}</button><button class="ghost" data-a="kill" data-v="${e(w.id)}">${p.k?'重新学习':'斩掉，已经会了'}</button>
   ${w.u===5&&!S?`<button data-a="del" data-v="${e(w.id)}">删除这个词</button>`:''}</div></div>`}
@@ -255,7 +258,7 @@ function answer(ok){const it=S.q[S.i],w=find(it.id),k='w-'+w.id,p=P(w);S.hint=0;
   if(it.n){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
   else if(ok){const st=it.again?1:Math.min((p.st||0)+1,6);put(k,{st,due:day(IV[st])});if(it.r)bump('r')}
   else{put(k,{st:0,due:day()});S.q.splice(Math.min(S.i+4,S.q.length),0,{id:w.id,again:1,r:it.r})}
-  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';show();sayAll(w)}
+  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';mix(w);show();sayAll(w)}
 function choose(id){const it=S.q[S.i];if(id===it.id)return answer(!S.bad.length);
   if(it.n){S.bad.push(id);draw()}else answer(false)}
 
@@ -277,7 +280,7 @@ async function add(q){gen=true;rows();try{
 
 /* ---------- 事件 ---------- */
 const A={page(){V.n+=60;rows()},go(v){hush();V.v=v;show()},learn(){begin(fresh().map(w=>w.id),true)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
- lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;show();sayAll(find(v))},all(v){if(!sayAll(find(v)))toast('这台设备没有可用的英文语音')},
+ lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;mix(find(v));show();sayAll(find(v))},all(v){if(!sayAll(find(v)))toast('这台设备没有可用的英文语音')},
  say(v){if(!say(v))toast('这台设备没有可用的英文语音')},zh(){hideZh=!hideZh;draw()},more,add(){add(V.q.trim().toLowerCase())},
  fav(v){put('w-'+v,{f:P({id:v}).f?0:1});draw()},kill(v){const k=P({id:v}).k;put('w-'+v,k?{k:0,st:0,due:day()}:{k:1});
    if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回')}draw()},
