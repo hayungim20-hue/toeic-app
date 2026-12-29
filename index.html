@@ -66,6 +66,8 @@ header h1{margin-right:auto}
 .opts button{border:2px solid var(--rule);text-align:left;font-size:18px;font-weight:600;padding:12px 16px}
 [lang=ko]{font-family:Figtree,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}.opts [lang=ko]{display:block;font-weight:400;font-size:16px}.opts .no{opacity:.5}
 .opts button:hover{border-color:var(--ink)}
+.pos{display:inline-block;border:2px solid currentColor;border-radius:6px;padding:0 8px;font-size:15px;font-weight:800;line-height:1.5;white-space:nowrap}.li .pos{border-width:1px;font-size:13px;padding:0 5px;margin-left:8px;font-weight:600}
+.goal{height:12px;border:2px solid currentColor;border-radius:8px;overflow:hidden;max-width:420px;margin-bottom:20px}.goal div{height:100%;background:currentColor}
 /* detail */
 .top .w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;padding-block:24px}
 .top i.pic{font-size:clamp(84px,22vw,170px)}
@@ -159,6 +161,10 @@ function say(t,off){if(!voice)pick();const L=[].concat(t).map(x=>x.replace(/\*/g
   if(voice||IOS&&syn){live=L.map((x,i)=>{const u=new SpeechSynthesisUtterance(x);if(voice)u.voice=voice;u.lang=voice?.lang||'en-US';u.rate=.9;
     u.onstart=()=>{if(r===turn)mark(i-off)};u.onend=()=>{if(r===turn&&i===L.length-1)mark(-1)};return u});live.forEach(u=>syn.speak(u))}
   else if(tts)tts.speak(L.join(' '),{language:'en',rate:.9}).catch(()=>{});else return false;return true}
+// 选意思时，例句翻译里和释义相同的词先盖住，免得直接看到答案；找不到相同的词就整句显示
+function cover(w,z){const T=[...new Set(w.zh.split(/[，；、,;（）()\s…]+/).map(t=>t.replace(/[的地]$/,'')).filter(Boolean))].sort((a,b)=>b.length-a.length);
+  let t=T.find(t=>z.includes(t));if(!t)for(const a of T)if(a.length>2)for(let i=0;i<a.length-1&&!t;i++)if(z.includes(a.slice(i,i+2)))t=a.slice(i,i+2);
+  return t?z.split(t).join('＿＿'):z}
 // 例句每次出现都重新打乱；同一次展示里顺序不变，朗读和屏幕一致。新加的例句排在最后
 let ord={};const mix=w=>{ord={id:w.id,a:shuf(exs(w).map((_,i)=>i))}};
 const shown=w=>{if(ord.id!==w.id)mix(w);const x=exs(w);return[...ord.a.filter(i=>i<x.length),...x.keys()].filter((i,k,a)=>a.indexOf(i)===k).map(i=>x[i])};
@@ -171,12 +177,24 @@ function toast(t){const x=$('#toast');x.textContent=t;x.hidden=false;clearTimeou
 const ico=(n,c='')=>`<i class="fa-solid fa-${/^[a-z0-9-]+$/.test(n)?n:'star'} ${c}" aria-hidden="true"></i>`;
 const sty=u=>`style="--c:${LINES[u][1]};--on:${LINES[u][2]}${LINES[u][2]==='#111'?';--onbtn:#fff':''}"`;
 const mean=(w,sep=' ')=>{const l=cfg().lang,k=w.ko?`<span lang="ko">${e(w.ko)}</span>`:'';return l==='zh'||!k?e(w.zh):l==='ko'?k:e(w.zh)+sep+k};
+const pos=w=>w.pos?`<span class="pos">${e(w.pos.split('/').join(' / '))}</span>`:'';
 const hi=s=>e(s).replace(/\*(.+?)\*/,'<b>$1</b>'),blank=s=>e(s).replace(/\*(.+?)\*/,'<b>&nbsp;______&nbsp;</b>');
 const shuf=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const started=w=>P(w).st!=null,done=w=>P(w).k||P(w).st>=6;
-const due=()=>words().filter(w=>started(w)&&!P(w).k&&P(w).due<=day());
-function fresh(){const c=cfg(),n=words().filter(w=>!started(w)&&!P(w).k&&(w.u===5||w.lv===+c.lv));
-  return [...n.filter(w=>w.u===c.u),...n.filter(w=>w.u!==c.u)].slice(0,c.goal)}
+const due=()=>{const p=saved(),now=new Set(p?rest(p).map(x=>x.id):[]);return words().filter(w=>started(w)&&!P(w).k&&P(w).due<=day()&&!now.has(w.id))};
+function fresh(m){const c=cfg(),n=words().filter(w=>!started(w)&&!P(w).k&&(w.u===5||w.lv===+c.lv));
+  return [...n.filter(w=>w.u===c.u),...n.filter(w=>w.u!==c.u)].slice(0,m??c.goal)}
+/* 每日计划：D.plan={d 日期,ids 今天全部新词,q 题目队列,i 做到第几题,ok,no}，每答一题就保存，退出后从 i 接着做。
+   每个新词四步：1 看例句认识  2 只听发音选意思  3 换一条例句选意思  4 看例句和翻译拼写。五个词一小组 */
+function steps(ids){const q=[];for(let i=0;i<ids.length;i+=5){const g=ids.slice(i,i+5);q.push(...g.map(id=>({id,s:1})));for(const s of[2,3,4])q.push(...shuf(g).map(id=>({id,s})))}return q}
+const makePlan=(old=[],n)=>{const f=fresh(n).map(w=>w.id);return{d:day(),ids:[...old,...f],q:steps(f),i:0,ok:0,no:0}};
+const saved=()=>D.plan?.d===day()&&Array.isArray(D.plan.q)?D.plan:null;
+const rest=p=>p.q.slice(p.i).filter(x=>!P(x).k);
+const learned=p=>{const r=new Set(rest(p).map(x=>x.id));return p.ids.filter(id=>!r.has(id)).length};
+function keep(){if(S?.plan)put('plan',{d:S.plan.d,ids:S.plan.ids,q:S.q,i:S.ans?S.i+1:S.i,ok:S.ok,no:S.no})}
+// 改了每天数量、分数段或线路：学过的保留，还没见过的按新设置重排
+function replan(n){const p=saved();if(!p)return;const seen=p.ids.filter(id=>started({id})||P({id}).k);if(n==null&&seen.length===p.ids.length)return;
+  const a=makePlan(seen,Math.max(0,(n??p.ids.length)-seen.length)),k=new Set(seen);put('plan',{...a,q:[...rest(p).filter(x=>k.has(x.id)),...a.q],ok:p.ok,no:p.no})}
 function draw(){
   $('#hd').hidden=!!S;document.querySelectorAll('.tab').forEach(b=>b.dataset.v===V.v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   M.innerHTML=S?session():V.v==='home'?home():V.v==='list'?list():word();
@@ -186,14 +204,15 @@ const show=()=>{draw();scrollTo(0,0)};
 function track(all,u){const N=Math.min(10,all.length),ws=[...Array(N)].map((_,i)=>all.slice(i*all.length/N|0,(i+1)*all.length/N|0)),n=N,k=u%2?1:-1,y=x=>{const a=Math.min(Math.max((x-150)/26,0),1);return 24+k*(a*20-10)},c=LINES[u][1];
   if(!n)return'<i></i>';const X=i=>n>1?14+i*372/(n-1):200;
   return`<svg viewBox="0 0 400 48" aria-hidden="true"><path d="M6 ${y(0)}H150L176 ${y(400)}H394" fill="none" stroke="${c}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>${ws.map((w,i)=>`<circle cx="${X(i)}" cy="${y(X(i))}" r="9" stroke="${w.every(done)?c:'var(--ink)'}" stroke-width="3" fill="${w.every(done)?c:w.some(x=>started(x)||P(x).k)?'var(--ink)':'var(--bg)'}"/>`).join('')}</svg>`}
-function home(){const c=cfg(),W=words(),f=fresh(),d=due(),t=D['d-'+day()]||{},n=f[0],u=n?n.u:c.u;
+function home(){const c=cfg(),W=words(),d=due(),t=D['d-'+day()]||{},sv=saved(),p=sv||makePlan(),r=rest(p),N=p.ids.length,L=learned(p),more=r.length?0:fresh().length,n=r.length?find(r[0].id):null,u=n?n.u:c.u;
   let run=0;for(let i=t.n||t.r?0:-1;;i--){const x=D['d-'+day(i)];if(!x||!(x.n||x.r))break;run++}
   const wk=[...Array(7)].map((_,i)=>{const s=day(i-6),x=D['d-'+s]||{};return[(x.n||0)+(x.r||0),i===6?'今天':s.slice(8).replace(/^0/,'')+'日']}),mx=Math.max(1,...wk.map(x=>x[0]));
   return`<section class="hero line" ${sty(u)}><div class="w"><div>
-  <h2>${n?e(LINES[u][0]):'这一段学完了'}</h2>
-  <p>${n?`${LV[c.lv]}，这一组 ${f.length} 个新词，每个词都有例句和发音。`:'换一个分数段继续，或者复习学过的词。'}</p>
-  <div class="row">${n?`<button class="big" data-a="learn" ${ready?'':'disabled'}>${ready?`学 ${f.length} 个新词`:'正在读取进度…'}</button>`:''}
-  ${d.length?`<button class="${n?'ghost':'big'}" data-a="review">复习 ${d.length} 个词</button>`:''}</div></div>
+  <h2>${n?`今天 ${L} / ${N} 个词`:N?'今天的目标完成了':'这一段学完了'}</h2>
+  <p>${n?`${LV[n.lv]||LV[c.lv]}，${e(LINES[u][0])}。${sv?`还剩 ${r.length} 题，从上次停下的地方接着学。`:'每个词学四遍：认识、听音、例句选意思、拼写。'}`:N?`今天的 ${N} 个新词都学完了，明天会有新的一组。`:'换一个分数段继续，或者复习学过的词。'}</p>
+  ${N?`<div class="goal" role="img" aria-label="今天完成 ${Math.round((1-r.length/Math.max(1,p.q.length))*100)}%"><div style="width:${(1-r.length/Math.max(1,p.q.length))*100}%"></div></div>`:''}
+  <div class="row">${n?`<button class="big" data-a="learn" ${ready?'':'disabled'}>${!ready?'正在读取进度…':sv?'继续学习':`开始学 ${N} 个新词`}</button>`:''}
+  ${d.length?`<button class="${n?'ghost':'big'}" data-a="review">复习 ${d.length} 个词</button>`:''}${more?`<button class="ghost" data-a="extra">再多学 ${more} 个</button>`:''}</div></div>
   ${ico(n?n.ic:'flag-checkered','pic')}</div></section>
   <div class="w"><div class="seg" role="group" aria-label="分数段">${[1,2,3].map(l=>`<button data-a="lv" data-v="${l}" aria-pressed="${l===+c.lv}">${LV[l]}</button>`).join('')}</div>
   ${LINES.map((L,u)=>{const ws=W.filter(w=>w.u===u&&(u===5||w.lv===+c.lv));if(!ws.length)return'';const k=ws.filter(w=>started(w)||P(w).k).length;
@@ -201,7 +220,7 @@ function home(){const c=cfg(),W=words(),f=fresh(),d=due(),t=D['d-'+day()]||{},n=
   <p class="mute" style="margin-top:8px">一站是一组单词。空心还没学，实心在学，变成线路颜色就是整组已掌握。点线路选择先学哪一类。</p>
   <section class="st" ${sty(u)}><div><h2>最近七天</h2><div class="days">${wk.map(x=>`<div title="${x[0]} 个词"><span style="height:${x[0]/mx*100}%"></span>${x[1]}</div>`).join('')}</div></div>
   <div><h2>学习记录</h2><div class="nums"><div><b>${run}</b>连续天数</div><div><b>${(t.n||0)}</b>今天新学</div><div><b>${W.filter(done).length}</b>已掌握</div></div>
-  <p class="row" style="margin-top:16px"><label for="goal">每组新词</label><select id="goal">${[5,10,15,20,30].map(x=>`<option ${x===c.goal?'selected':''}>${x}</option>`).join('')}</select></p>
+  <p class="row" style="margin-top:16px"><label for="goal">每天新词</label><select id="goal">${[5,10,15,20,30].map(x=>`<option ${x===c.goal?'selected':''}>${x}</option>`).join('')}</select></p>
   <p class="row" style="margin-top:10px"><label for="lang">单词释义</label><select id="lang">${[['both','中文和韩文'],['zh','只看中文'],['ko','只看韩文']].map(([k,x])=>`<option value="${k}" ${k===c.lang?'selected':''}>${x}</option>`).join('')}</select></p>
   <p class="row" style="margin-top:10px"><label for="pic">学新词时</label><select id="pic"><option value="0">选释义</option><option value="1" ${c.pic?'selected':''}>选图片</option></select></p></div></section></div>`}
 
@@ -213,11 +232,11 @@ function rows(){const q=V.q.trim().toLowerCase(),T={new:w=>!started(w)&&!P(w).k,
   const r=words().filter(w=>(!q||w.w.toLowerCase().includes(q)||w.zh.includes(q)||(w.ko||'').includes(q))&&(V.lv==='0'||w.lv==V.lv)&&T[V.f](w));
   const add=/^[a-z][a-z' -]{1,30}$/.test(q)&&!words().some(w=>w.w.toLowerCase()===q);
   $('#rows').innerHTML=(add?`<p class="row note">${smp?`<span>词库里没有“${e(q)}”。</span><button class="ghost" data-a="add" ${gen?'disabled':''}>${gen?'正在写例句…':'让 Claude 配好例句并加入'}</button>`:`词库里没有“${e(q)}”。`}</p>`:'')
-  +`<p class="mute">${r.length} 个词</p>`+r.slice(0,V.n).map(w=>`<div class="li"><button class="go" data-a="open" data-v="${e(w.id)}"><span class="ic line" ${sty(w.u)}>${ico(w.ic)}</span><span><b>${e(w.w)}</b><em>${mean(w)}</em><br><span class="mute">${e(w.ex[0][0]).replace(/\*/g,'')}</span></span><span class="mute">${P(w).f?ico('bookmark'):''} ${done(w)?'已掌握':started(w)?'在学':''}</span></button><button data-a="say" data-v="${e(w.w+'. '+w.ex[0][0])}" aria-label="朗读 ${e(w.w)} 和例句">${ico('volume-high')}</button></div>`).join('')+(r.length>V.n?`<p style="margin:20px 0 48px"><button class="ghost" data-a="page">再显示 60 个</button></p>`:'')}
+  +`<p class="mute">${r.length} 个词</p>`+r.slice(0,V.n).map(w=>`<div class="li"><button class="go" data-a="open" data-v="${e(w.id)}"><span class="ic line" ${sty(w.u)}>${ico(w.ic)}</span><span><b>${e(w.w)}</b>${pos(w)}<em>${mean(w)}</em><br><span class="mute">${e(w.ex[0][0]).replace(/\*/g,'')}</span></span><span class="mute">${P(w).f?ico('bookmark'):''} ${done(w)?'已掌握':started(w)?'在学':''}</span></button><button data-a="say" data-v="${e(w.w+'. '+w.ex[0][0])}" aria-label="朗读 ${e(w.w)} 和例句">${ico('volume-high')}</button></div>`).join('')+(r.length>V.n?`<p style="margin:20px 0 48px"><button class="ghost" data-a="page">再显示 60 个</button></p>`:'')}
 
 /* 单词详情：图、释义、全部例句 */
 function detail(w){const p=P(w);return`<section class="top line" ${sty(w.u)}><div class="w"><div><div class="word">${e(w.w)}</div>
-  <div class="row"><span>/${e(w.ipa)}/</span><button class="ghost" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 发音</button></div><div class="zh">${e(w.pos)} ${mean(w,'<br>')}</div></div>${ico(w.ic,'pic')}</div></section>
+  <div class="row">${pos(w)}<span>/${e(w.ipa)}/</span><button class="ghost" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 发音</button></div><div class="zh">${mean(w,'<br>')}</div></div>${ico(w.ic,'pic')}</div></section>
   <div class="w" ${sty(w.u)}>${w.note?`<p class="note">${e(w.note)}</p>`:''}
   <div class="row" style="margin-top:16px"><h2 style="margin-right:auto">${exs(w).length} 条例句</h2><button class="ghost" data-a="all" data-v="${e(w.id)}">${ico('volume-high')} 全部播放</button><button class="ghost" data-a="zh" aria-pressed="${hideZh}">${hideZh?'显示中文':'隐藏中文'}</button></div>
   <ol class="ex">${shown(w).map(x=>`<li><button style="padding:0" data-a="say" data-v="${e(x[0])}" aria-label="朗读这句">${ico('volume-high')}</button><div><p lang="en">${hi(x[0])}</p>${hideZh?'':`<p class="mute">${e(x[1])}</p>`}</div></li>`).join('')}</ol>
@@ -227,40 +246,43 @@ function detail(w){const p=P(w);return`<section class="top line" ${sty(w.u)}><di
 function word(){const w=find(V.id);return w?`<div class="w"><button data-a="go" data-v="list" style="padding-left:0">${ico('arrow-left')} 返回单词本</button></div>`+detail(w):list()}
 
 /* ---------- 学习 ---------- */
-function begin(ids,isNew){if(!ids.length)return;const q=[];
-  if(isNew)for(let i=0;i<ids.length;i+=5){const g=ids.slice(i,i+5);q.push(...g.map(id=>({id,n:1})),...shuf(g).map(id=>({id})))}else q.push(...ids.map(id=>({id,r:1})));
-  S={q,i:0,ok:0,no:0};load();show()}
-function load(){const it=S.q[S.i];if(!it){S.end=1;return}const w=find(it.id);if(!w){S.i++;return load()}
-  const st=P(w).st||0;const pc=cfg().pic&&!w.noPic;S.type=it.n?(pc?'pic':'mean'):it.again||st<1?'cloze':st===1?(pc?'pic':'mean'):st===2?(pc?'mean':'cloze'):st===3?(canSay()?'listen':'mean'):'spell';
-  const n=exs(w).length;S.x=Math.random()*n|0;S.bad=[];S.ans=null;
+function begin(ids){if(!ids.length)return;S={q:ids.map(id=>({id,r:1})),i:0,ok:0,no:0};load();show()}
+function study(p){const q=rest(p);if(!q.length)return;S={plan:p,q:[...p.q.slice(0,p.i),...q],i:p.i,ok:p.ok,no:p.no,last:{}};load();show()}
+function load(){const it=S.q[S.i];if(!it){S.end=1;keep();return}const w=find(it.id);if(!w){S.i++;return load()}
+  const st=P(w).st||0;const pc=cfg().pic&&!w.noPic;S.type=it.s?[,pc?'pic':'mean',canSay()?'listen':'mean','mean','spell'][it.s]:it.again||st<1?'cloze':st===1?(pc?'pic':'mean'):st===2?(pc?'mean':'cloze'):st===3?(canSay()?'listen':'mean'):'spell';
+  const n=exs(w).length;S.x=Math.random()*n|0;S.last??={};if(n>1&&S.x===S.last[w.id])S.x=(S.x+1+(Math.random()*(n-1)|0))%n;S.last[w.id]=S.x; // 同一个词换一条例句
+  S.sp='';S.bad=[];S.ans=null;
   const senses=x=>(x.zh+'，'+(x.ko||'')).split(/[，；、,;（）()\s]+/).map(t=>t.replace(/[的地]$/,'')).filter(Boolean),mine=new Set(senses(w)); // 意思有重合的词不当干扰项
-  const pool=shuf(words().filter(x=>x.id!==w.id&&(w.noPic||x.ic!==w.ic)&&!senses(x).some(t=>mine.has(t)))),same=x=>x.pos.split('.')[0]===w.pos.split('.')[0];
+  const pool=shuf(words().filter(x=>x.id!==w.id&&(S.type!=='listen'||x.ipa!==w.ipa)&&(w.noPic||x.ic!==w.ic)&&!senses(x).some(t=>mine.has(t)))),same=x=>x.pos.split('.')[0]===w.pos.split('.')[0];
   const near=S.type==='pic'?pool.filter(x=>!x.noPic):[...pool.filter(x=>same(x)&&x.lv===w.lv),...pool.filter(x=>same(x)&&x.lv!==w.lv),...pool.filter(x=>!same(x))];
   S.opt=shuf([w,...near.slice(0,3)]).map(x=>x.id);
-  if(S.type==='listen')say(w.w);else if(S.type==='pic'||S.type==='mean')say([w.w,(exs(w)[S.x]||w.ex[0])[0]])} // 填空和拼写不读，免得念出答案
+  if(S.type==='listen')say(w.w);else if(S.type==='pic'||S.type==='mean')say([w.w,(exs(w)[S.x]||w.ex[0])[0]]); // 填空和拼写不读，免得念出答案
+  keep()}
 function session(){
-  const bar=`<div class="w row" style="padding-block:6px"><button data-a="quit" style="padding-left:0">${ico('xmark')} 退出</button><span class="mute" style="margin-left:auto">${Math.min(S.i+1,S.q.length)} / ${S.q.length}</span></div>`;
-  if(S.end){const d=due().length,f=fresh().length;return`<section class="hero line" ${sty(1)}><div class="w"><div><h2>这一组完成了</h2><p>答对 ${S.ok} 次，答错 ${S.no} 次。答错的词已经重新排进复习。</p><div class="row">${f?`<button class="big" data-a="learn">再学 ${f} 个新词</button>`:''}${d?`<button class="ghost" data-a="review">复习 ${d} 个词</button>`:''}<button class="ghost" data-a="quit">回到今天</button></div></div>${ico('flag-checkered','pic')}</div></section>`}
+  const bar=`<div class="w row" style="padding-block:6px"><button data-a="quit" style="padding-left:0">${ico('xmark')} 退出</button><span class="mute" style="margin-left:auto">${S.plan?`今天 ${learned({...S.plan,q:S.q,i:S.ans?S.i+1:S.i})} / ${S.plan.ids.length} 个词，第 `:''}${Math.min(S.i+1,S.q.length)} / ${S.q.length}${S.plan?' 题':''}</span></div>`;
+  if(S.end){const d=due().length,p=saved(),left=p?rest(p).length:makePlan().q.length,f=left?0:fresh().length;return`<section class="hero line" ${sty(1)}><div class="w"><div><h2>${S.plan?'今天的新词学完了':'这一组复习完了'}</h2><p>${S.plan?`一共 ${S.plan.ids.length} 个词。`:''}答对 ${S.ok} 次，答错 ${S.no} 次。</p><div class="row">${left?`<button class="big" data-a="learn">${p?'继续学今天的新词':'学今天的新词'}</button>`:''}${d?`<button class="${left?'ghost':'big'}" data-a="review">复习 ${d} 个词</button>`:''}${f?`<button class="ghost" data-a="extra">再多学 ${f} 个</button>`:''}<button class="ghost" data-a="quit">回到今天</button></div></div>${ico('flag-checkered','pic')}</div></section>`}
   const w=find(S.q[S.i].id),x=exs(w)[S.x]||w.ex[0],pr=`<div ${sty(w.u)}><div class="prog"><div style="width:${S.i/S.q.length*100}%"></div></div></div>`;
-  if(S.ans)return bar+pr+`<div class="w res" role="status" style="color:var(--${S.ans==='ok'?'ok':'bad'})">${S.ans==='ok'?'答对了，再读几遍例句':'没答对，看看例句，一会儿再考一次'}</div>`+detail(w)+`<div class="foot"><div class="w"><button class="big" data-a="next">下一个</button></div></div>`;
-  const O=S.opt.map(find).filter(Boolean),T=S.type,hint=S.hint||S.bad.length;
-  const head=T==='pic'||T==='mean'?`<div class="word">${e(w.w)}</div><div class="row"><span class="mute">/${e(w.ipa)}/</span><button data-a="say" data-v="${e(w.w)}" aria-label="发音">${ico('volume-high')}</button></div><p class="sent" lang="en">${hi(x[0])}</p>${hint?`<p class="mute">${e(x[1])}</p>`:''}`
-   :T==='listen'?`<button class="big" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 再听一遍</button><p class="sent" lang="en">${blank(x[0])}</p><p class="mute">听到的词是什么意思？</p>`
-   :`<p class="sent" lang="en">${blank(x[0])}</p><p class="mute">${e(x[1])}</p>`;
+  if(S.ans)return bar+pr+`<div class="w res" role="status" style="color:var(--${S.ans==='ok'?'ok':'bad'})">${S.ans==='ok'?'答对了，再读几遍例句':`没答对${S.sp?`，你写的是 ${e(S.sp)}`:''}。看看例句，一会儿再考一次`}</div>`+detail(w)+`<div class="foot"><div class="w"><button class="big" data-a="next">下一个</button></div></div>`;
+  const O=S.opt.map(find).filter(Boolean),T=S.type,cz=cover(w,x[1]),hint=S.hint||S.bad.length||cz===x[1];
+  const F=(x[0].match(/\*(.+?)\*/)||[,w.w])[1];
+  const head=T==='pic'||T==='mean'?`<div class="word">${e(w.w)}</div><div class="row">${pos(w)}<span class="mute">/${e(w.ipa)}/</span><button data-a="say" data-v="${e(w.w)}" aria-label="发音">${ico('volume-high')}</button></div><p class="sent" lang="en">${hi(x[0])}</p><p class="mute">${e(hint?x[1]:cz)}</p>`
+   :T==='listen'?`<button class="big" data-a="say" data-v="${e(w.w)}">${ico('volume-high')} 再听一遍</button><p class="sent">听到的词是什么意思？</p>`
+   :`${pos(w)}<p class="sent" lang="en">${blank(x[0])}</p><p class="mute">${e(x[1])}</p>`;
   const body=T==='pic'?`<div class="pics">${O.map((o,i)=>{const b=S.bad.includes(o.id);return`<button class="line ${b?'no':''}" ${sty(b?5:[0,1,2,3][i])} data-a="ans" data-v="${e(o.id)}" ${b?'disabled':''} aria-label="图片 ${i+1}${b?'：'+e(o.zh):''}">${ico(o.ic)}${b?`<small>${e(o.w)} ${mean(o)}</small>`:''}</button>`}).join('')}</div>`
-   :T==='spell'?`<form id="spf" class="row" style="margin-top:18px"><input id="sp" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="拼写单词" placeholder="${e(w.w[0])}…（${w.w.length} 个字母）" style="flex:1;font-size:20px"><button class="big">检查</button></form>`
+   :T==='spell'?`<form id="spf" class="row" style="margin-top:18px"><input id="sp" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="拼写单词" autocorrect="off" placeholder="${e(F[0])}…（${F.length} 个字母）" style="flex:1;font-size:20px"><button class="big">检查</button></form>`
    :`<div class="opts">${O.map(o=>{const b=S.bad.includes(o.id);return`<button data-a="ans" data-v="${e(o.id)}" ${b?'class="no" disabled':''}>${b?e(o.w)+'：':''}${T==='cloze'?e(o.w):mean(o)}</button>`}).join('')}</div>`;
-  const tip={pic:'看例句，选出对应的图片',mean:'看例句，选出正确的意思',cloze:'选词填空（选项是原形）',listen:'听音辨义',spell:'把单词拼出来'}[T];
+  const tip={pic:'看例句，选出对应的图片',mean:'看例句，选出正确的意思',cloze:'选词填空（选项是原形）',listen:'听音辨义',spell:'看例句，拼写空白处的单词'}[T];
   return bar+pr+`<div class="w ask" ${sty(w.u)}><p class="mute" style="margin-bottom:8px">${tip}</p>${head}${body}
-  <div class="row" style="margin-top:16px">${(T==='pic'||T==='mean')&&!hint?'<button class="ghost" data-a="hint">看例句翻译</button>':''}<button class="ghost" data-a="dunno">不认识，看答案</button><button class="ghost" data-a="cut" data-v="${e(w.id)}">斩掉，已经会了</button></div></div>`}
+  <div class="row" style="margin-top:16px">${(T==='pic'||T==='mean')&&!hint?'<button class="ghost" data-a="hint">看完整翻译</button>':''}<button class="ghost" data-a="dunno">不认识，看答案</button><button class="ghost" data-a="cut" data-v="${e(w.id)}">斩掉，已经会了</button></div></div>`}
 function bump(k){const id='d-'+day(),x=D[id]||{};put(id,{[k]:(x[k]||0)+1})}
 function answer(ok){const it=S.q[S.i],w=find(it.id),k='w-'+w.id,p=P(w);S.hint=0;
-  if(it.n){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
+  if(it.s===1){if(!started(w)){put(k,{st:0,due:day()});bump('n')}}
+  else if(it.s&&ok){if(it.s===4)put(k,{st:1,due:day(IV[1])})}
   else if(ok){const st=it.again?1:Math.min((p.st||0)+1,6);put(k,{st,due:day(IV[st])});if(it.r)bump('r')}
-  else{put(k,{st:0,due:day()});S.q.splice(Math.min(S.i+4,S.q.length),0,{id:w.id,again:1,r:it.r})}
-  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';mix(w);show();sayAll(w)}
+  else{put(k,{st:0,due:day()});S.q.splice(Math.min(S.i+4,S.q.length),0,it.s?{id:w.id,s:it.s}:{id:w.id,again:1,r:it.r})}
+  S[ok?'ok':'no']++;S.ans=ok?'ok':'no';keep();mix(w);show();sayAll(w)}
 function choose(id){const it=S.q[S.i];if(id===it.id)return answer(!S.bad.length);
-  if(it.n){S.bad.push(id);draw()}else answer(false)}
+  if(it.s===1){S.bad.push(id);draw()}else answer(false)}
 
 /* ---------- Claude 写例句 ---------- */
 const RULE='Sentences must sound like real TOEIC Listening/Reading material (offices, travel, shopping, contracts, notices), 10-22 words, varied in structure. Wrap the target word (in whatever inflected form it appears) in single *asterisks*, exactly once per sentence. "zh" is a natural Simplified Chinese translation without asterisks.';
@@ -279,17 +301,17 @@ async function add(q){gen=true;rows();try{
   gen=false;V.v='word';V.id=id;show()}catch(x){oops(x);gen=false;if(V.v==='list')rows()}}
 
 /* ---------- 事件 ---------- */
-const A={page(){V.n+=60;rows()},go(v){hush();V.v=v;show()},learn(){begin(fresh().map(w=>w.id),true)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
- lv(v){put('set',{lv:+v});draw()},line(v){put('set',{u:+v});draw()},open(v){V.v='word';V.id=v;mix(find(v));show();sayAll(find(v))},all(v){if(!sayAll(find(v)))toast('这台设备没有可用的英文语音')},
+const A={page(){V.n+=60;rows()},go(v){hush();V.v=v;show()},learn(){let p=saved();if(!p){put('plan',makePlan());p=D.plan}study(p)},extra(){const p=saved();put('plan',makePlan(p?p.ids:[]));study(D.plan)},review(){begin(shuf(due()).slice(0,30).map(w=>w.id))},
+ lv(v){put('set',{lv:+v});replan();draw()},line(v){put('set',{u:+v});replan();draw()},open(v){V.v='word';V.id=v;mix(find(v));show();sayAll(find(v))},all(v){if(!sayAll(find(v)))toast('这台设备没有可用的英文语音')},
  say(v){if(!say(v))toast('这台设备没有可用的英文语音')},zh(){hideZh=!hideZh;draw()},more,add(){add(V.q.trim().toLowerCase())},
  fav(v){put('w-'+v,{f:P({id:v}).f?0:1});draw()},kill(v){const k=P({id:v}).k;put('w-'+v,k?{k:0,st:0,due:day()}:{k:1});
-   if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回')}draw()},
+   if(!k&&S){S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);keep();toast('已斩，不再出现。单词本里可以找回')}draw()},
  del(v){put('c-'+v,{del:true});V.v='list';show();toast('已删除')},
- cut(v){put('w-'+v,{k:1});S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回');A.next()},ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){hush();S.i++;S.hint=0;load();show()},quit(){hush();S=null;V.v='home';show()}};
+ cut(v){put('w-'+v,{k:1});S.q=S.q.filter((x,i)=>i<=S.i||x.id!==v);toast('已斩，不再出现。单词本里可以找回');A.next()},ans:choose,hint(){S.hint=1;draw()},dunno(){answer(false)},next(){hush();S.i++;S.hint=0;load();show()},quit(){hush();if(S.plan&&!S.end)toast('进度已保存，下次从这里接着学');S=null;V.v='home';show()}};
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset.v)});
-document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='spf')return;const t=$('#sp').value.trim().toLowerCase();if(!t)return;const w=find(S.q[S.i].id),f=(exs(w)[S.x][0].match(/\*(.+?)\*/)||[])[1];answer(t===w.w.toLowerCase()||t===f?.toLowerCase())});
+document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id!=='spf')return;const t=$('#sp').value.trim().toLowerCase().replace(/[’‘]/g,"'");if(!t)return;S.sp=t;const w=find(S.q[S.i].id),f=(exs(w)[S.x][0].match(/\*(.+?)\*/)||[])[1];answer(t===w.w.toLowerCase()||t===f?.toLowerCase())});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){V.q=ev.target.value;V.n=60;rows()}});
-document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='goal'){put('set',{goal:+t.value});draw()}if(t.id==='lang'){put('set',{lang:t.value});draw()}if(t.id==='pic'){put('set',{pic:+t.value});draw()}if(t.id==='flv'){V.lv=t.value;rows()}if(t.id==='ff'){V.f=t.value;rows()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='goal'){put('set',{goal:+t.value});replan(+t.value);draw()}if(t.id==='lang'){put('set',{lang:t.value});draw()}if(t.id==='pic'){put('set',{pic:+t.value});draw()}if(t.id==='flv'){V.lv=t.value;rows()}if(t.id==='ff'){V.f=t.value;rows()}});
 document.addEventListener('keydown',ev=>{if(!S||ev.target.matches('input')||ev.repeat)return;
   if(ev.key==='Enter'&&S.ans&&!ev.target.closest('button')){ev.preventDefault();A.next()}
   else if(!S.ans&&/^[1-4]$/.test(ev.key))M.querySelectorAll('[data-a=ans]')[ev.key-1]?.click()});

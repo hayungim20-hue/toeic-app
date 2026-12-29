@@ -1,4 +1,4 @@
-const C='toeic-96abd900a9',F=["./", "icon-180.png", "icon-192.png", "icon-512.png", "ko.js", "manifest.webmanifest", "words-more.js", "words.js"],X=["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css", "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/webfonts/fa-solid-900.woff2"];
+const C='toeic-1c8a3d388b',F=["./", "icon-180.png", "icon-192.png", "icon-512.png", "ko.js", "manifest.webmanifest", "words-more.js", "words.js"],X=["https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css", "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/webfonts/fa-solid-900.woff2"];
 const net=u=>fetch(new Request(u,{cache:'reload'}));
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(C);
   await Promise.all(F.map(async u=>{const r=await net(u);if(!r.ok)throw Error(u);await c.put(u,r)}));
